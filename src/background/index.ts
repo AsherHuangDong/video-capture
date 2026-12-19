@@ -78,7 +78,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "DOWNLOAD_MEDIA") {
     const media = message.media as DiscoveredMedia;
-    if (media.downloadable === false || media.kind === "hls" || media.kind === "dash") {
+    if (media.downloadable !== true || media.kind !== "file") {
       sendResponse({ ok: false, error: "这是 HLS/DASH 流媒体清单，不是可直接下载的单个视频文件。" });
       return;
     }
@@ -128,7 +128,7 @@ function safeFilename(title: string, url: string, mimeType: string): string {
     const ext = path.match(/\.[a-zA-Z0-9]{2,5}$/)?.[0];
     if (ext && !name.toLowerCase().endsWith(ext.toLowerCase())) name += ext;
   } catch { /* Keep the fallback name. */ }
-  if (!/\\.[a-zA-Z0-9]{2,5}$/.test(name)) {
+  if (!/\.[a-zA-Z0-9]{2,5}$/.test(name)) {
     const extensions: Record<string, string> = {
       "video/mp4": ".mp4",
       "application/mp4": ".mp4",
