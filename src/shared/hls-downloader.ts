@@ -80,6 +80,7 @@ export async function downloadPublicHls(
 
   const lines = playlistText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const parts: BlobPart[] = [];
+  let totalBytes = 0;
   const mapLine = lines.find((line) => line.startsWith("#EXT-X-MAP:"));
   if (mapLine) {
     const mapUri = mapLine.match(/URI="([^"]+)"/i)?.[1];
@@ -88,6 +89,7 @@ export async function downloadPublicHls(
     const initResponse = await fetch(initUrl.href, { credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
     if (!initResponse.ok) throw new Error(`读取初始化片段失败：HTTP ${initResponse.status}`);
     const initBlob = await initResponse.blob();
+    totalBytes += initBlob.size;
     parts.push(initBlob);
   }
 
@@ -95,7 +97,6 @@ export async function downloadPublicHls(
   if (!segmentUrls.length) throw new Error("播放列表中没有媒体分片。");
   onProgress(0, segmentUrls.length);
 
-  let totalBytes = parts.reduce((sum, part) => sum + (part instanceof Blob ? part.size : part.byteLength), 0);
   for (let i = 0; i < segmentUrls.length; i++) {
     const response = await fetch(segmentUrls[i].href, {
       credentials: "omit",
