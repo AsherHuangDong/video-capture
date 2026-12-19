@@ -16,8 +16,16 @@ async function saveMedia(media: DiscoveredMedia, tabId?: number): Promise<void> 
   const items = store[key] ?? [];
   const existingIndex = items.findIndex((item) => item.mediaUrl === media.mediaUrl);
   if (existingIndex >= 0) {
-    // Prefer the richer DOM record when the same URL is seen by both detectors.
-    if (media.source !== "network") items[existingIndex] = { ...items[existingIndex], ...media, tabId: resolvedTabId };
+    const existing = items[existingIndex];
+    // Combine DOM playback details with network MIME classification for the same URL.
+    items[existingIndex] = {
+      ...existing,
+      ...media,
+      source: existing.source === "network" ? media.source : existing.source,
+      pageTitle: existing.pageTitle || media.pageTitle,
+      tabId: resolvedTabId
+    };
+    store[key] = items;
   } else {
     store[key] = [{ ...media, tabId: resolvedTabId }, ...items].slice(0, 100);
   }
@@ -52,7 +60,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// Observe response metadata only. No request bodies, credentials, or protected stream contents are read.
+// Observe response metadata only; never read request bodies, credentials, or protected stream contents.
 chrome.webRequest.onHeadersReceived.addListener((details) => {
   if (details.tabId < 0 || !/^https?:/i.test(details.url)) return;
   const contentTypeHeader = details.responseHeaders?.find(
@@ -81,7 +89,7 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
 }, { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] }, ["responseHeaders"]);
 
 function classifyMedia(mimeType: string): MediaKind | null {
-  if (mimeType.includes("mpegurl") || mimeType.includes("vnd.apple.mpegurl")) return "hls";
+  if (mimeType.includes("mpegurl")) return "hls";
   if (mimeType.includes("dash+xml")) return "dash";
   if (mimeType.startsWith("video/") || mimeType.startsWith("audio/")) return "file";
   if (mimeType === "application/mp4" || mimeType === "application/ogg") return "file";
