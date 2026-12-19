@@ -2,7 +2,12 @@
 
 A Chrome MV3 extension that discovers media exposed by pages you browse and helps you download media you are authorized to save.
 
-## Current scope (Phase 1)
+## Current scope (Phase 2)
+- Classify direct media files separately from HLS/DASH manifests and common MSE media fragments.
+- Collapse repeated fragment requests into one non-downloadable diagnostic entry instead of listing every small chunk.
+- Offer download only when a resource is positively classified as a complete media file.
+
+## Earlier scope (Phase 1)
 - Detect HTML5 `video` and `source` elements, including dynamically inserted/replaced elements.
 - Observe metadata such as title, page URL, media URL, MIME type, duration, dimensions, and whether playback is active.
 - Show discovered media in the popup.
