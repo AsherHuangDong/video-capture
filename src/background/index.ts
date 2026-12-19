@@ -79,7 +79,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "DOWNLOAD_MEDIA") {
     const media = message.media as DiscoveredMedia;
     if (media.downloadable !== true || media.kind !== "file") {
-      sendResponse({ ok: false, error: "这是 HLS/DASH 流媒体清单，不是可直接下载的单个视频文件。" });
+      sendResponse({ ok: false, error: "该资源尚未确认为完整媒体文件，可能是流媒体分片或清单，不能单独下载。" });
       return;
     }
     void chrome.downloads.download({
