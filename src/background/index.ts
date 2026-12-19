@@ -1,4 +1,5 @@
-import type { DiscoveredMedia, MediaKind } from "../shared/types";
+import type { DiscoveredMedia } from "../shared/types";
+import { classifyMediaResource } from "../shared/media-classifier";
 
 const STORAGE_KEY = "mediaByTab";
 type MediaStore = Record<string, DiscoveredMedia[]>;
@@ -14,27 +15,52 @@ async function readStore(): Promise<MediaStore> {
 async function saveMedia(media: DiscoveredMedia, tabId?: number): Promise<void> {
   const resolvedTabId = tabId ?? media.tabId;
   if (resolvedTabId < 0) return;
+
+  // Collapse hundreds of MSE/HLS/DASH fragments into one diagnostic row per page.
+  const incoming: DiscoveredMedia = media.kind === "segment"
+    ? {
+        ...media,
+        id: `segments:${media.pageUrl}`,
+        mediaUrl: `segments:${media.pageUrl}`,
+        mimeType: "分段媒体请求",
+        downloadable: false
+      }
+    : media;
+
   const operation = storageQueue.catch(() => undefined).then(async () => {
     const store = await readStore();
     const key = String(resolvedTabId);
-    const items = store[key] ?? [];
-    const existingIndex = items.findIndex((item) => item.mediaUrl === media.mediaUrl);
+    let items = store[key] ?? [];
+
+    if (
+      incoming.kind === "segment" &&
+      items.some((item) => item.pageUrl === incoming.pageUrl && (item.kind === "hls" || item.kind === "dash"))
+    ) {
+      return;
+    }
+
+    if (incoming.kind === "hls" || incoming.kind === "dash") {
+      items = items.filter((item) => !(item.pageUrl === incoming.pageUrl && item.kind === "segment"));
+    }
+
+    const existingIndex = items.findIndex((item) => item.mediaUrl === incoming.mediaUrl);
     if (existingIndex >= 0) {
       const existing = items[existingIndex];
-      // Combine DOM playback details with network MIME classification for the same URL.
       items[existingIndex] = {
         ...existing,
-        ...media,
-        source: existing.source === "network" ? media.source : existing.source,
-        pageTitle: existing.pageTitle || media.pageTitle,
+        ...incoming,
+        source: existing.source === "network" ? incoming.source : existing.source,
+        pageTitle: existing.pageTitle || incoming.pageTitle,
         tabId: resolvedTabId
       };
-      store[key] = items;
     } else {
-      store[key] = [{ ...media, tabId: resolvedTabId }, ...items].slice(0, 100);
+      items = [{ ...incoming, tabId: resolvedTabId }, ...items].slice(0, 100);
     }
+
+    store[key] = items;
     await chrome.storage.local.set({ [STORAGE_KEY]: store });
   });
+
   storageQueue = operation;
   await operation;
 }
@@ -74,7 +100,7 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
     (header) => header.name.toLowerCase() === "content-type"
   )?.value;
   const mimeType = contentTypeHeader?.split(";")[0]?.trim().toLowerCase() ?? "";
-  const kind = classifyMedia(mimeType);
+  const kind = classifyMediaResource(mimeType, details.url, details.type);
   if (!kind) return;
 
   const tabId = details.tabId;
@@ -94,14 +120,6 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
     return saveMedia(media, tabId);
   }).catch(() => undefined);
 }, { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] }, ["responseHeaders"]);
-
-function classifyMedia(mimeType: string): MediaKind | null {
-  if (mimeType.includes("mpegurl")) return "hls";
-  if (mimeType.includes("dash+xml")) return "dash";
-  if (mimeType.startsWith("video/") || mimeType.startsWith("audio/")) return "file";
-  if (mimeType === "application/mp4" || mimeType === "application/ogg") return "file";
-  return null;
-}
 
 function safeFilename(title: string, url: string, mimeType: string): string {
   let name = title.replace(/[\\/:*?"<>|]/g, "_").trim().slice(0, 80) || "video";
