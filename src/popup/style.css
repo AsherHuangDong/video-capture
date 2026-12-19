@@ -1,0 +1,19 @@
+:root { font-family: Inter, "Segoe UI", sans-serif; color: #202124; background: #fff; }
+* { box-sizing: border-box; }
+body { margin: 0; width: 380px; min-height: 220px; }
+main { padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+h1 { font-size: 17px; margin: 0 0 4px; }
+p { margin: 0; }
+header p, footer, .meta span, .meta small { color: #6b7280; font-size: 11px; }
+button { border: 0; border-radius: 7px; padding: 8px 12px; background: #2563eb; color: white; cursor: pointer; white-space: nowrap; }
+button:hover { background: #1d4ed8; }
+button.refresh { background: #eef2ff; color: #3730a3; }
+article { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #eee; }
+.meta { min-width: 0; flex: 1; display: grid; gap: 5px; }
+.meta strong, .meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta strong { font-size: 12px; }
+.meta small { font-size: 10px; }
+.empty { padding: 28px 10px; text-align: center; color: #6b7280; font-size: 12px; line-height: 1.6; }
+.error { background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 8px; font-size: 11px; }
+footer { border-top: 1px solid #eee; margin-top: 12px; padding-top: 10px; line-height: 1.5; }
