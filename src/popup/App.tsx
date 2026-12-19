@@ -13,7 +13,7 @@ export default function App() {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab?.id) { setItems([]); return; }
       const response = await chrome.runtime.sendMessage({ type: "GET_TAB_MEDIA", tabId: tab.id });
-      setItems(response?.items ?? []);
+      setItems((response?.items ?? []).filter((item: DiscoveredMedia) => item.downloadable !== undefined || item.kind !== undefined));
     } catch {
       setError("无法读取当前标签页。请刷新网页后重试。");
     } finally {
