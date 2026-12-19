@@ -1,3 +1,6 @@
+export type MediaSource = "video" | "source" | "network";
+export type MediaKind = "file" | "hls" | "dash";
+
 export interface DiscoveredMedia {
   id: string;
   tabId: number;
@@ -5,7 +8,9 @@ export interface DiscoveredMedia {
   pageTitle: string;
   mediaUrl: string;
   mimeType: string;
-  source: "video" | "source";
+  source: MediaSource;
+  kind?: MediaKind;
+  downloadable?: boolean;
   duration?: number;
   width?: number;
   height?: number;
