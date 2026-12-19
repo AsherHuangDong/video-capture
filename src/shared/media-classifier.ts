@@ -1,0 +1,41 @@
+import type { MediaKind } from "./types";
+
+export function classifyMediaResource(
+  mimeType: string,
+  mediaUrl: string,
+  requestType: string = "media"
+): MediaKind | null {
+  let pathname = "";
+  try {
+    pathname = new URL(mediaUrl).pathname.toLowerCase();
+  } catch {
+    return null;
+  }
+
+  // Manifest URLs take precedence over a misleading or generic response MIME type.
+  if (/\.m3u8?$/i.test(pathname) || mimeType.includes("mpegurl")) return "hls";
+  if (/\.mpd$/i.test(pathname) || mimeType.includes("dash+xml")) return "dash";
+
+  // These are media fragments, not independently playable video files.
+  if (/\.(?:ts|m4s|cmfv|cmfa|ismv|isma|mp2t)$/i.test(pathname)) return "segment";
+
+  const normalizedMime = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (
+    (requestType === "xmlhttprequest" || requestType === "other") &&
+    (normalizedMime.startsWith("video/") || normalizedMime.startsWith("audio/"))
+  ) {
+    // XHR/fetch media responses are commonly MSE fragments. Do not offer them as full-file downloads.
+    return "segment";
+  }
+
+  if (
+    normalizedMime.startsWith("video/") ||
+    normalizedMime.startsWith("audio/") ||
+    normalizedMime === "application/mp4" ||
+    normalizedMime === "application/ogg"
+  ) {
+    return "file";
+  }
+
+  return null;
+}
