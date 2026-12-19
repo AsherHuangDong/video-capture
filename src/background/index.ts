@@ -51,7 +51,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     void chrome.downloads.download({
       url: media.mediaUrl,
-      filename: safeFilename(media.pageTitle, media.mediaUrl),
+      filename: safeFilename(media.pageTitle, media.mediaUrl, media.mimeType),
       conflictAction: "uniquify",
       saveAs: true
     }).then((downloadId) => sendResponse({ ok: true, downloadId }))
@@ -96,13 +96,28 @@ function classifyMedia(mimeType: string): MediaKind | null {
   return null;
 }
 
-function safeFilename(title: string, url: string): string {
+function safeFilename(title: string, url: string, mimeType: string): string {
   let name = title.replace(/[\\/:*?"<>|]/g, "_").trim().slice(0, 80) || "video";
   try {
     const path = new URL(url).pathname;
     const ext = path.match(/\.[a-zA-Z0-9]{2,5}$/)?.[0];
     if (ext && !name.toLowerCase().endsWith(ext.toLowerCase())) name += ext;
   } catch { /* Keep the fallback name. */ }
+  if (!/\\.[a-zA-Z0-9]{2,5}$/.test(name)) {
+    const extensions: Record<string, string> = {
+      "video/mp4": ".mp4",
+      "application/mp4": ".mp4",
+      "video/webm": ".webm",
+      "audio/webm": ".webm",
+      "video/ogg": ".ogv",
+      "audio/ogg": ".ogg",
+      "audio/mpeg": ".mp3",
+      "audio/mp4": ".m4a",
+      "audio/aac": ".aac",
+      "audio/wav": ".wav"
+    };
+    name += extensions[mimeType.toLowerCase()] ?? ".mp4";
+  }
   return name;
 }
 
