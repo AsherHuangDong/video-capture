@@ -3,6 +3,9 @@ import type { DiscoveredMedia, MediaKind } from "../shared/types";
 const STORAGE_KEY = "mediaByTab";
 type MediaStore = Record<string, DiscoveredMedia[]>;
 
+// Serialize storage mutations so simultaneous network responses cannot overwrite each other.
+let storageQueue: Promise<void> = Promise.resolve();
+
 async function readStore(): Promise<MediaStore> {
   const result = await chrome.storage.local.get(STORAGE_KEY);
   return (result[STORAGE_KEY] as MediaStore | undefined) ?? {};
