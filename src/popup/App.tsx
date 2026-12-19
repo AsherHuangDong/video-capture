@@ -32,6 +32,12 @@ export default function App() {
     }
   }
 
+  function mediaLabel(item: DiscoveredMedia): string {
+    if (item.kind === "hls") return "HLS 流媒体清单";
+    if (item.kind === "dash") return "DASH 流媒体清单";
+    return item.mimeType || "媒体文件";
+  }
+
   return <main>
     <header><div><h1>Video Capture</h1><p>当前页面发现的媒体</p></div><button className="refresh" onClick={() => void refresh()}>刷新</button></header>
     {error && <div className="error">{error}</div>}
@@ -40,11 +46,13 @@ export default function App() {
       : <section>{items.map((item) => <article key={item.id}>
           <div className="meta">
             <strong>{item.pageTitle || "未命名页面"}</strong>
-            <span>{item.mimeType || "媒体文件"}{item.width && item.height ? ` · ${item.width}×${item.height}` : ""}</span>
+            <span>{mediaLabel(item)}{item.width && item.height ? ` · ${item.width}×${item.height}` : ""}</span>
             <small title={item.mediaUrl}>{item.mediaUrl}</small>
           </div>
-          <button onClick={() => void download(item)}>下载</button>
+          {item.downloadable === false || item.kind === "hls" || item.kind === "dash"
+            ? <span className="unsupported">需专用处理</span>
+            : <button onClick={() => void download(item)}>下载</button>}
         </article>)}</section>}
-    <footer>仅下载你有权保存且浏览器可直接访问的媒体。</footer>
+    <footer>仅下载你有权保存且浏览器可直接访问的媒体；加密或受访问控制的内容不会被解密或绕过。</footer>
   </main>;
 }
