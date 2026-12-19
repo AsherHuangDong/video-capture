@@ -1,7 +1,6 @@
-import type { DiscoveredMedia } from "../shared/types";
+import type { DiscoveredMedia, MediaKind } from "../shared/types";
 
 const STORAGE_KEY = "mediaByTab";
-
 type MediaStore = Record<string, DiscoveredMedia[]>;
 
 async function readStore(): Promise<MediaStore> {
@@ -15,10 +14,14 @@ async function saveMedia(media: DiscoveredMedia, tabId?: number): Promise<void> 
   const store = await readStore();
   const key = String(resolvedTabId);
   const items = store[key] ?? [];
-  if (!items.some((item) => item.mediaUrl === media.mediaUrl)) {
-    store[key] = [ { ...media, tabId: resolvedTabId }, ...items ].slice(0, 100);
-    await chrome.storage.local.set({ [STORAGE_KEY]: store });
+  const existingIndex = items.findIndex((item) => item.mediaUrl === media.mediaUrl);
+  if (existingIndex >= 0) {
+    // Prefer the richer DOM record when the same URL is seen by both detectors.
+    if (media.source !== "network") items[existingIndex] = { ...items[existingIndex], ...media, tabId: resolvedTabId };
+  } else {
+    store[key] = [{ ...media, tabId: resolvedTabId }, ...items].slice(0, 100);
   }
+  await chrome.storage.local.set({ [STORAGE_KEY]: store });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -34,6 +37,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "DOWNLOAD_MEDIA") {
     const media = message.media as DiscoveredMedia;
+    if (media.downloadable === false || media.kind === "hls" || media.kind === "dash") {
+      sendResponse({ ok: false, error: "这是 HLS/DASH 流媒体清单，不是可直接下载的单个视频文件。" });
+      return;
+    }
     void chrome.downloads.download({
       url: media.mediaUrl,
       filename: safeFilename(media.pageTitle, media.mediaUrl),
@@ -44,6 +51,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+// Observe response metadata only. No request bodies, credentials, or protected stream contents are read.
+chrome.webRequest.onHeadersReceived.addListener((details) => {
+  if (details.tabId < 0 || !/^https?:/i.test(details.url)) return;
+  const contentTypeHeader = details.responseHeaders?.find(
+    (header) => header.name.toLowerCase() === "content-type"
+  )?.value;
+  const mimeType = contentTypeHeader?.split(";")[0]?.trim().toLowerCase() ?? "";
+  const kind = classifyMedia(mimeType);
+  if (!kind) return;
+
+  const tabId = details.tabId;
+  void chrome.tabs.get(tabId).then((tab) => {
+    const media: DiscoveredMedia = {
+      id: details.url,
+      tabId,
+      pageUrl: tab.url ?? details.initiator ?? details.url,
+      pageTitle: tab.title ?? "网页媒体",
+      mediaUrl: details.url,
+      mimeType,
+      source: "network",
+      kind,
+      downloadable: kind === "file",
+      discoveredAt: Date.now()
+    };
+    return saveMedia(media, tabId);
+  }).catch(() => undefined);
+}, { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] }, ["responseHeaders"]);
+
+function classifyMedia(mimeType: string): MediaKind | null {
+  if (mimeType.includes("mpegurl") || mimeType.includes("vnd.apple.mpegurl")) return "hls";
+  if (mimeType.includes("dash+xml")) return "dash";
+  if (mimeType.startsWith("video/") || mimeType.startsWith("audio/")) return "file";
+  if (mimeType === "application/mp4" || mimeType === "application/ogg") return "file";
+  return null;
+}
 
 function safeFilename(title: string, url: string): string {
   let name = title.replace(/[\\/:*?"<>|]/g, "_").trim().slice(0, 80) || "video";
