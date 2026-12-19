@@ -1,4 +1,5 @@
 import type { DiscoveredMedia } from "../shared/types";
+import { classifyMediaResource } from "../shared/media-classifier";
 
 const seen = new Set<string>();
 
@@ -28,6 +29,7 @@ function describe(element: HTMLVideoElement | HTMLSourceElement): DiscoveredMedi
   const type = element instanceof HTMLSourceElement
     ? element.type
     : (element as HTMLVideoElement).getAttribute("type") || "";
+  const kind = classifyMediaResource(type, mediaUrl, "media");
 
   return {
     id: makeId(mediaUrl),
@@ -37,6 +39,8 @@ function describe(element: HTMLVideoElement | HTMLSourceElement): DiscoveredMedi
     mediaUrl,
     mimeType: type,
     source: element instanceof HTMLSourceElement ? "source" : "video",
+    kind: kind ?? undefined,
+    downloadable: kind === "file",
     duration: video instanceof HTMLVideoElement && Number.isFinite(video.duration) ? video.duration : undefined,
     width: video instanceof HTMLVideoElement ? (video.videoWidth || undefined) : undefined,
     height: video instanceof HTMLVideoElement ? (video.videoHeight || undefined) : undefined,
