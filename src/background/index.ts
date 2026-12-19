@@ -14,25 +14,29 @@ async function readStore(): Promise<MediaStore> {
 async function saveMedia(media: DiscoveredMedia, tabId?: number): Promise<void> {
   const resolvedTabId = tabId ?? media.tabId;
   if (resolvedTabId < 0) return;
-  const store = await readStore();
-  const key = String(resolvedTabId);
-  const items = store[key] ?? [];
-  const existingIndex = items.findIndex((item) => item.mediaUrl === media.mediaUrl);
-  if (existingIndex >= 0) {
-    const existing = items[existingIndex];
-    // Combine DOM playback details with network MIME classification for the same URL.
-    items[existingIndex] = {
-      ...existing,
-      ...media,
-      source: existing.source === "network" ? media.source : existing.source,
-      pageTitle: existing.pageTitle || media.pageTitle,
-      tabId: resolvedTabId
-    };
-    store[key] = items;
-  } else {
-    store[key] = [{ ...media, tabId: resolvedTabId }, ...items].slice(0, 100);
-  }
-  await chrome.storage.local.set({ [STORAGE_KEY]: store });
+  const operation = storageQueue.catch(() => undefined).then(async () => {
+    const store = await readStore();
+    const key = String(resolvedTabId);
+    const items = store[key] ?? [];
+    const existingIndex = items.findIndex((item) => item.mediaUrl === media.mediaUrl);
+    if (existingIndex >= 0) {
+      const existing = items[existingIndex];
+      // Combine DOM playback details with network MIME classification for the same URL.
+      items[existingIndex] = {
+        ...existing,
+        ...media,
+        source: existing.source === "network" ? media.source : existing.source,
+        pageTitle: existing.pageTitle || media.pageTitle,
+        tabId: resolvedTabId
+      };
+      store[key] = items;
+    } else {
+      store[key] = [{ ...media, tabId: resolvedTabId }, ...items].slice(0, 100);
+    }
+    await chrome.storage.local.set({ [STORAGE_KEY]: store });
+  });
+  storageQueue = operation;
+  await operation;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
