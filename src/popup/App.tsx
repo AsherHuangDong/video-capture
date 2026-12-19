@@ -35,6 +35,7 @@ export default function App() {
   function mediaLabel(item: DiscoveredMedia): string {
     if (item.kind === "hls") return "HLS 流媒体清单";
     if (item.kind === "dash") return "DASH 流媒体清单";
+    if (item.kind === "segment") return "流媒体分片（不可单独播放）";
     return item.mimeType || "媒体文件";
   }
 
@@ -47,10 +48,12 @@ export default function App() {
           <div className="meta">
             <strong>{item.pageTitle || "未命名页面"}</strong>
             <span>{mediaLabel(item)}{item.width && item.height ? ` · ${item.width}×${item.height}` : ""}</span>
-            <small title={item.mediaUrl}>{item.mediaUrl}</small>
+            {item.kind === "segment"
+              ? <small>检测到分段媒体请求，已合并显示，避免误把片段当成完整视频。</small>
+              : <small title={item.mediaUrl}>{item.mediaUrl}</small>}
           </div>
-          {item.downloadable === false || item.kind === "hls" || item.kind === "dash"
-            ? <span className="unsupported">需专用处理</span>
+          {item.downloadable !== true || item.kind !== "file"
+            ? <span className="unsupported">{item.kind === "segment" ? "已合并分片，不可单独下载" : item.kind === "hls" || item.kind === "dash" ? "需专用处理" : "类型未确认"}</span>
             : <button onClick={() => void download(item)}>下载</button>}
         </article>)}</section>}
     <footer>仅下载你有权保存且浏览器可直接访问的媒体；加密或受访问控制的内容不会被解密或绕过。</footer>
