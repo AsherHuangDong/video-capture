@@ -5,6 +5,7 @@ export function classifyMediaResource(
   mediaUrl: string,
   requestType: string = "media"
 ): MediaKind | null {
+  const normalizedMime = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
   let pathname = "";
   try {
     pathname = new URL(mediaUrl).pathname.toLowerCase();
@@ -13,13 +14,12 @@ export function classifyMediaResource(
   }
 
   // Manifest URLs take precedence over a misleading or generic response MIME type.
-  if (/\.m3u8?$/i.test(pathname) || mimeType.includes("mpegurl")) return "hls";
-  if (/\.mpd$/i.test(pathname) || mimeType.includes("dash+xml")) return "dash";
+  if (/\.m3u8?$/i.test(pathname) || normalizedMime.includes("mpegurl")) return "hls";
+  if (/\.mpd$/i.test(pathname) || normalizedMime.includes("dash+xml")) return "dash";
 
   // These are media fragments, not independently playable video files.
   if (/\.(?:ts|m4s|cmfv|cmfa|ismv|isma|mp2t)$/i.test(pathname)) return "segment";
 
-  const normalizedMime = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
   if (
     (requestType === "xmlhttprequest" || requestType === "other") &&
     (normalizedMime.startsWith("video/") || normalizedMime.startsWith("audio/"))
