@@ -29,6 +29,7 @@ export function classifyMediaResource(
   }
 
   if (
+    /\\.(?:mp4|m4v|webm|mov|ogv|ogg|mp3|m4a|wav|aac)$/i.test(pathname) ||
     normalizedMime.startsWith("video/") ||
     normalizedMime.startsWith("audio/") ||
     normalizedMime === "application/mp4" ||
