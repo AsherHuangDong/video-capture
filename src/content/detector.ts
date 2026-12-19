@@ -46,13 +46,19 @@ function describe(element: HTMLVideoElement | HTMLSourceElement): DiscoveredMedi
   };
 }
 
+function sendMedia(item: DiscoveredMedia | null): void {
+  if (item) chrome.runtime.sendMessage({ type: "MEDIA_DISCOVERED", media: item }).catch(() => undefined);
+}
+
 function scanVideo(video: HTMLVideoElement): void {
-  const direct = describe(video);
-  if (direct) chrome.runtime.sendMessage({ type: "MEDIA_DISCOVERED", media: direct }).catch(() => undefined);
-  video.querySelectorAll("source").forEach((source) => {
-    const item = describe(source);
-    if (item) chrome.runtime.sendMessage({ type: "MEDIA_DISCOVERED", media: item }).catch(() => undefined);
-  });
+  sendMedia(describe(video));
+  video.querySelectorAll("source").forEach((source) => sendMedia(describe(source)));
+}
+
+function scanSource(source: HTMLSourceElement): void {
+  const parentVideo = source.closest("video");
+  if (parentVideo) scanVideo(parentVideo as HTMLVideoElement);
+  else sendMedia(describe(source));
 }
 
 export function startDetection(): void {
@@ -60,21 +66,17 @@ export function startDetection(): void {
 
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type === "attributes" && mutation.target instanceof HTMLVideoElement) {
-        scanVideo(mutation.target);
+      if (mutation.type === "attributes") {
+        if (mutation.target instanceof HTMLVideoElement) scanVideo(mutation.target);
+        else if (mutation.target instanceof HTMLSourceElement) scanSource(mutation.target);
       }
+
       mutation.addedNodes.forEach((node) => {
         if (!(node instanceof Element)) return;
         if (node.matches("video")) scanVideo(node as HTMLVideoElement);
         node.querySelectorAll("video").forEach((video) => scanVideo(video as HTMLVideoElement));
-        if (node.matches("source")) {
-          const item = describe(node as HTMLSourceElement);
-          if (item) chrome.runtime.sendMessage({ type: "MEDIA_DISCOVERED", media: item }).catch(() => undefined);
-        }
-        node.querySelectorAll("source").forEach((source) => {
-          const item = describe(source);
-          if (item) chrome.runtime.sendMessage({ type: "MEDIA_DISCOVERED", media: item }).catch(() => undefined);
-        });
+        if (node.matches("source")) scanSource(node as HTMLSourceElement);
+        node.querySelectorAll("source").forEach((source) => scanSource(source));
       });
     }
   });
