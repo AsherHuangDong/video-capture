@@ -1,5 +1,5 @@
 export type MediaSource = "video" | "source" | "network";
-export type MediaKind = "file" | "hls" | "dash";
+export type MediaKind = "file" | "hls" | "dash" | "segment";
 
 export interface DiscoveredMedia {
   id: string;
